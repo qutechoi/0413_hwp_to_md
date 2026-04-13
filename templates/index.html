@@ -143,11 +143,51 @@
             btnConvert.querySelector('.btn-text').textContent = '변환하기';
         }
 
-        // Loading state
-        form.addEventListener('submit', () => {
-            btnConvert.querySelector('.btn-text').hidden = true;
-            btnConvert.querySelector('.btn-loading').hidden = false;
-            btnConvert.disabled = true;
+        function setLoading(on) {
+            btnConvert.querySelector('.btn-text').hidden = on;
+            btnConvert.querySelector('.btn-loading').hidden = !on;
+            btnConvert.disabled = on;
+        }
+
+        // Submit via fetch so we can detect download completion
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            setLoading(true);
+
+            const formData = new FormData(form);
+            fetch('/convert', { method: 'POST', body: formData })
+                .then(resp => {
+                    if (resp.redirected) {
+                        // Server redirected (flash error) — reload page
+                        window.location.href = resp.url;
+                        return;
+                    }
+                    if (!resp.ok) {
+                        window.location.reload();
+                        return;
+                    }
+                    // Trigger file download from the response
+                    const disposition = resp.headers.get('Content-Disposition') || '';
+                    const match = disposition.match(/filename="?(.+?)"?$/);
+                    const filename = match ? match[1] : 'converted.md';
+                    return resp.blob().then(blob => {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(url);
+                    });
+                })
+                .catch(() => {
+                    alert('변환 중 오류가 발생했습니다.');
+                })
+                .finally(() => {
+                    setLoading(false);
+                    clearFiles();
+                });
         });
     </script>
 </body>
