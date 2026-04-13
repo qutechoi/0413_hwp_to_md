@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HWP → Markdown 변환기</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📄 HWP → Markdown 변환기</h1>
+            <p class="subtitle">한글 파일(.hwp)을 마크다운(.md)으로 변환합니다</p>
+        </header>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-messages">
+            {% for category, message in messages %}
+            <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <div class="upload-section">
+            <form id="upload-form" action="/convert" method="POST" enctype="multipart/form-data">
+                <div class="tab-bar">
+                    <button type="button" class="tab active" data-mode="files">개별 파일</button>
+                    <button type="button" class="tab" data-mode="folder">폴더</button>
+                </div>
+
+                <div class="drop-zone" id="drop-zone">
+                    <div class="drop-zone-content">
+                        <span class="drop-icon">📁</span>
+                        <p class="drop-text">파일을 여기에 드래그하거나 클릭하여 선택하세요</p>
+                        <p class="drop-hint">.hwp 파일만 지원됩니다</p>
+                    </div>
+                    <input type="file" name="files" id="file-input" multiple accept=".hwp" hidden>
+                    <input type="file" name="files" id="folder-input" webkitdirectory multiple accept=".hwp" hidden>
+                </div>
+
+                <div id="file-list" class="file-list" hidden>
+                    <h3>선택된 파일</h3>
+                    <ul id="file-names"></ul>
+                </div>
+
+                <button type="submit" class="btn-convert" id="btn-convert" disabled>
+                    <span class="btn-text">변환하기</span>
+                    <span class="btn-loading" hidden>
+                        <span class="spinner"></span> 변환 중...
+                    </span>
+                </button>
+            </form>
+        </div>
+
+        <footer>
+            <p>Powered by <a href="https://github.com/microsoft/markitdown" target="_blank">MarkItDown</a>
+               + <a href="https://github.com/docpler/markitdown-hwp" target="_blank">markitdown-hwp</a></p>
+        </footer>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const folderInput = document.getElementById('folder-input');
+        const fileList = document.getElementById('file-list');
+        const fileNames = document.getElementById('file-names');
+        const btnConvert = document.getElementById('btn-convert');
+        const form = document.getElementById('upload-form');
+        const tabs = document.querySelectorAll('.tab');
+        let currentMode = 'files';
+
+        // Tab switching
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                currentMode = tab.dataset.mode;
+                clearFiles();
+            });
+        });
+
+        function getActiveInput() {
+            return currentMode === 'folder' ? folderInput : fileInput;
+        }
+
+        // Click to select
+        dropZone.addEventListener('click', () => getActiveInput().click());
+
+        // Drag and drop
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const dt = e.dataTransfer;
+            fileInput.files = dt.files;
+            updateFileList(dt.files);
+        });
+
+        // File selection
+        fileInput.addEventListener('change', () => updateFileList(fileInput.files));
+        folderInput.addEventListener('change', () => updateFileList(folderInput.files));
+
+        function updateFileList(files) {
+            fileNames.innerHTML = '';
+            let hwpCount = 0;
+
+            Array.from(files).forEach(file => {
+                if (file.name.toLowerCase().endsWith('.hwp')) {
+                    const li = document.createElement('li');
+                    li.textContent = file.name;
+                    fileNames.appendChild(li);
+                    hwpCount++;
+                }
+            });
+
+            if (hwpCount > 0) {
+                fileList.hidden = false;
+                btnConvert.disabled = false;
+                btnConvert.querySelector('.btn-text').textContent =
+                    hwpCount === 1 ? '변환하기' : `${hwpCount}개 파일 변환하기`;
+            } else {
+                fileList.hidden = true;
+                btnConvert.disabled = true;
+            }
+        }
+
+        function clearFiles() {
+            fileInput.value = '';
+            folderInput.value = '';
+            fileList.hidden = true;
+            fileNames.innerHTML = '';
+            btnConvert.disabled = true;
+            btnConvert.querySelector('.btn-text').textContent = '변환하기';
+        }
+
+        // Loading state
+        form.addEventListener('submit', () => {
+            btnConvert.querySelector('.btn-text').hidden = true;
+            btnConvert.querySelector('.btn-loading').hidden = false;
+            btnConvert.disabled = true;
+        });
+    </script>
+</body>
+</html>
